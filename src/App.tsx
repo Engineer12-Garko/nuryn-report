@@ -10,7 +10,7 @@ function AssessmentApp() {
       <Toolbar />
       <EntryChrome />
       <main className="stage">
-        <ResultSheet />
+        <div className="sheet-cradle"><ResultSheet /></div>
       </main>
     </EntryProvider>
   );
