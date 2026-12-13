@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
+import { CA_MAX, EXAM_MAX, SUBJECT_COUNT, componentScore } from "../domain/grades";
 import { useEntry } from "../entry/useAssessment";
+import {
+  IconDownload,
+  IconFile,
+  IconMoon,
+  IconPlus,
+  IconPrint,
+  IconRewind,
+  IconSliders,
+  IconSun,
+  IconTrash,
+  IconUndo,
+  IconUsers,
+} from "./icons";
 
 function storedTheme(): "light" | "dark" {
   try {
@@ -11,6 +25,8 @@ function storedTheme(): "light" | "dark" {
 
 export function Toolbar() {
   const {
+    sheet,
+    editingId,
     dispatch,
     undo,
     canUndo,
@@ -34,6 +50,15 @@ export function Toolbar() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">(storedTheme);
+  const scored = sheet.subjects.reduce((count, row) => {
+    return (
+      count +
+      (componentScore(row.ca, CA_MAX) == null ? 0 : 1) +
+      (componentScore(row.exam, EXAM_MAX) == null ? 0 : 1)
+    );
+  }, 0);
+  const scoreMax = SUBJECT_COUNT * 2;
+  const progress = scoreMax === 0 ? 0 : (scored / scoreMax) * 100;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -57,92 +82,162 @@ export function Toolbar() {
   }
 
   return (
-    <div
-      className="app-toolbar no-print"
-      data-testid="app-ready"
-      data-ready={ready ? "true" : "false"}
-      data-draft={draftStamp}
-    >
-      <p className="toolbar-title">Nuryn Super Kids Academy Kano</p>
-      <p className="entry-stage" data-testid="entry-stage">
-        {stageLabel}
-      </p>
-      {notice ? (
-        <p className="entry-error" data-testid="entry-error" role="alert">
-          {notice}
-        </p>
-      ) : null}
-      <button type="button" className="toolbar-btn toolbar-btn-primary" data-testid="new-student" onClick={requestNewStudent}>
-        New student
-      </button>
-      {persist ? (
-        <p className="save-status" data-testid="save-status" data-state={saveStatus}>
-          {saveStatus === "saving" ? "Saving…" : "Auto-saved"}
-        </p>
-      ) : null}
-      <button type="button" className="toolbar-btn" onClick={printSheet}>
-        Print
-      </button>
-      <button type="button" className="toolbar-btn" onClick={onDownload} disabled={busy}>
-        {busy ? "Preparing PDF…" : "Download PDF"}
-      </button>
-      <button type="button" className="toolbar-btn" onClick={undo} disabled={!canUndo}>
-        Undo
-      </button>
-      <button type="button" className="toolbar-btn" onClick={() => setModal("config")}>
-        Configuration
-      </button>
-      <button type="button" className="toolbar-btn" onClick={() => setModal("students")}>
-        Saved students
-      </button>
-      <button type="button" className="toolbar-btn" onClick={() => dispatch({ type: "loadSample" })}>
-        Load sample
-      </button>
-      <button type="button" className="toolbar-btn" onClick={() => void clearSheet()}>
-        Clear sheet
-      </button>
-      <button
-        type="button"
-        className="toolbar-btn"
-        data-testid="theme-toggle"
-        aria-pressed={theme === "dark"}
-        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+    <>
+      <header
+        className="app-toolbar no-print"
+        data-testid="app-ready"
+        data-ready={ready ? "true" : "false"}
+        data-draft={draftStamp}
       >
-        {theme === "dark" ? "Light mode" : "Dark mode"}
-      </button>
-      <button
-        type="button"
-        className="toolbar-btn"
-        data-testid="auto-advance-toggle"
-        aria-pressed={autoAdvance}
-        onClick={() => setAutoAdvance(!autoAdvance)}
-      >
-        Auto-advance (2 digits)
-      </button>
-      <div className="recent-students" data-testid="recent-students">
-        <span className="recent-label">Recent (Last 5)</span>
-        <button
-          type="button"
-          className="toolbar-btn"
-          data-testid="rollback-last"
-          disabled={recent.length === 0}
-          onClick={() => recent[0] && openRecord(recent[0])}
-        >
-          Last student
-        </button>
-        {recent.map((record) => (
-          <button
-            key={record.id}
-            type="button"
-            className="toolbar-btn recent-record"
-            data-testid="recent-record"
-            onClick={() => openRecord(record)}
-          >
-            {record.name} · {record.aggregate == null ? "—" : record.aggregate}
-          </button>
-        ))}
-      </div>
-      {error ? <span className="entry-error">{error}</span> : null}
-    </div>
+        <div className="header-primary">
+          <div className="header-brand">
+            <div className="brand-lockup">
+              <span className="brand-mark" aria-hidden="true">
+                N
+              </span>
+              <p className="toolbar-title">Nuryn Super Kids Academy Kano</p>
+            </div>
+            <div className="stage-pill">
+              <p className="entry-stage" data-testid="entry-stage">
+                {stageLabel}
+              </p>
+              <div
+                className="stage-meter"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={scoreMax}
+                aria-valuenow={scored}
+                aria-label="CA and exam completion"
+              >
+                <span style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+            {persist ? (
+              <p className="save-status" data-testid="save-status" data-state={saveStatus}>
+                <span className="save-dot" aria-hidden="true" />
+                {saveStatus === "saving" ? "Saving…" : "Auto-saved"}
+              </p>
+            ) : null}
+          </div>
+          <div className="header-actions">
+            <div className="action-group">
+              <button type="button" className="toolbar-btn toolbar-btn-primary" data-testid="new-student" onClick={requestNewStudent}>
+                <IconPlus />
+                New student
+              </button>
+            </div>
+            <div className="action-group">
+              <button type="button" className="toolbar-btn" onClick={printSheet}>
+                <IconPrint />
+                Print
+              </button>
+              <button type="button" className="toolbar-btn" onClick={onDownload} disabled={busy}>
+                <IconDownload />
+                {busy ? "Preparing PDF…" : "Download PDF"}
+              </button>
+            </div>
+            <div className="action-group">
+              <button type="button" className="toolbar-btn" onClick={() => setModal("students")}>
+                <IconUsers />
+                Saved students
+                {records.length > 0 ? (
+                  <span className="count-badge" aria-hidden="true">
+                    {records.length}
+                  </span>
+                ) : null}
+              </button>
+              <button type="button" className="toolbar-btn" onClick={undo} disabled={!canUndo}>
+                <IconUndo />
+                Undo
+              </button>
+              <button type="button" className="toolbar-btn" onClick={() => setModal("config")}>
+                <IconSliders />
+                Configuration
+              </button>
+              <button
+                type="button"
+                className="toolbar-btn"
+                data-testid="theme-toggle"
+                aria-pressed={theme === "dark"}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? <IconSun /> : <IconMoon />}
+                {theme === "dark" ? "Light" : "Dark"}
+              </button>
+            </div>
+            <div className="action-group action-group-quiet">
+              <button type="button" className="toolbar-btn toolbar-btn-ghost" onClick={() => dispatch({ type: "loadSample" })}>
+                <IconFile />
+                Load sample
+              </button>
+              <button type="button" className="toolbar-btn toolbar-btn-quiet-danger" onClick={() => void clearSheet()}>
+                <IconTrash />
+                Clear sheet
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="header-secondary">
+          <div className="recent-students" data-testid="recent-students">
+            <span className="recent-label">Recent (Last 5)</span>
+            <button
+              type="button"
+              className="toolbar-btn recent-rollback"
+              data-testid="rollback-last"
+              disabled={recent.length === 0}
+              onClick={() => recent[0] && openRecord(recent[0])}
+            >
+              <IconRewind />
+              Last student
+            </button>
+            {recent.map((record) => (
+              <button
+                key={record.id}
+                type="button"
+                className={`toolbar-btn recent-record${record.id === editingId ? " is-active" : ""}`}
+                data-testid="recent-record"
+                onClick={() => openRecord(record)}
+              >
+                <span className="recent-name">{record.name}</span>
+                <span className="recent-sep"> · </span>
+                <span className="recent-score">{record.aggregate == null ? "—" : record.aggregate}</span>
+              </button>
+            ))}
+          </div>
+          <div className="context-tools">
+            <button
+              type="button"
+              className="toolbar-btn toggle-pill"
+              data-testid="auto-advance-toggle"
+              aria-pressed={autoAdvance}
+              onClick={() => setAutoAdvance(!autoAdvance)}
+            >
+              <span className="toggle-track" aria-hidden="true">
+                <span className="toggle-knob" />
+              </span>
+              Auto-advance (2 digits)
+              <span className="toggle-state">{autoAdvance ? "ON" : "OFF"}</span>
+            </button>
+            <p className="kbd-hint">
+              <kbd>Enter</kbd> next · <kbd>Shift+Enter</kbd> back
+            </p>
+          </div>
+        </div>
+      </header>
+      {notice || error ? (
+        <div className="notice-stack no-print">
+          {notice ? (
+            <p className="entry-error notice-pill" data-testid="entry-error" role="alert">
+              {notice}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="entry-error notice-pill" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }
