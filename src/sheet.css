@@ -1,0 +1,178 @@
+/*
+ * Sheet geometry is PDF points. --ux and --uy are 1pt on screen and in print,
+ * so 595.2756 × 841.8898 pt is the A4 media box. Capture mode redefines the
+ * variables in pixels. No Tailwind utility is used in this file.
+ */
+
+.result-sheet {
+  --ux: 1pt;
+  --uy: 1pt;
+  position: relative;
+  width: calc(595.2756 * var(--ux));
+  height: calc(841.8898 * var(--uy));
+  background: #fff;
+  overflow: hidden;
+  color: #231f20;
+  color-scheme: light;
+  font-family: "Tinos", "Times New Roman", Times, serif;
+  flex: 0 0 auto;
+}
+
+.result-sheet,
+.result-sheet * {
+  box-sizing: border-box;
+}
+
+.sheet-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.deco-border {
+  z-index: 2;
+}
+
+.sheet-layer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.school-header,
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+.student-info,
+.academic-table,
+.skills-assessment,
+.bottom-remarks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.result-sheet input,
+.result-sheet button,
+.sheet-value {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  font-family: "Tinos", "Times New Roman", Times, serif;
+  letter-spacing: 0;
+  pointer-events: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.sheet-value {
+  pointer-events: none;
+  cursor: default;
+}
+
+.skill-hit {
+  cursor: pointer;
+  z-index: 4;
+}
+
+.skill-mark {
+  pointer-events: none;
+  z-index: 5;
+  overflow: visible;
+}
+
+@media screen {
+  .result-sheet input:hover,
+  .result-sheet input:focus {
+    background: rgba(0, 149, 218, 0.07);
+  }
+
+  .result-sheet input:focus,
+  .skill-hit:focus-visible {
+    outline: 0.6pt solid rgba(0, 149, 218, 0.9);
+    outline-offset: 0.3pt;
+  }
+
+  .skill-hit:hover {
+    background: rgba(0, 149, 218, 0.08);
+  }
+}
+
+@media screen {
+  .result-sheet input[aria-invalid="true"] {
+    outline: 0.8pt solid #ed1c24;
+    outline-offset: 0.2pt;
+  }
+}
+
+.active-row-highlight {
+  background: rgba(0, 149, 218, 0.1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.result-sheet.is-exporting .active-row-highlight,
+.result-sheet.is-exporting input,
+.result-sheet.is-exporting input:hover,
+.result-sheet.is-exporting input:focus,
+.result-sheet.is-exporting button,
+.result-sheet.is-exporting button:hover,
+.result-sheet.is-exporting button:focus,
+.result-sheet.is-exporting .skill-hit,
+.result-sheet.is-exporting .skill-hit:hover,
+.result-sheet.is-exporting .skill-hit:focus {
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  caret-color: transparent !important;
+}
+
+.result-sheet.is-exporting .active-row-highlight {
+  display: none !important;
+}
+
+@media print {
+  .result-sheet input,
+  .result-sheet button,
+  .skill-hit,
+  .active-row-highlight,
+  .result-sheet input:hover,
+  .result-sheet input:focus,
+  .skill-hit:hover,
+  .skill-hit:focus {
+    background: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+    caret-color: transparent !important;
+    color-adjust: exact;
+  }
+
+  .result-sheet {
+    background: #fff !important;
+    color: #231f20 !important;
+    color-scheme: light;
+  }
+
+  .active-row-highlight {
+    display: none !important;
+  }
+}

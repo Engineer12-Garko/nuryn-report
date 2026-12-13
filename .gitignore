@@ -1,0 +1,10 @@
+node_modules
+dist
+test-results
+playwright-report
+blob-report
+.DS_Store
+*.log
+qa-output
+__pycache__/
+*.pyc
