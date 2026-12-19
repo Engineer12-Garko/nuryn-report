@@ -45,6 +45,7 @@ test("loads a sample sheet and clears it", async ({ page }) => {
   await expect(page.getByTestId("field-name")).toHaveValue("Amina Yusuf");
   await expect(page.getByTestId("total-17")).not.toHaveText("");
   await page.getByRole("button", { name: "Clear sheet" }).click();
+  await page.getByTestId("discard-and-new").click();
   await expect(page.getByTestId("field-name")).toHaveValue("");
   await expect(page.getByTestId("total-17")).toHaveText("");
   await expect(page.getByRole("button", { name: "Pronunciation A" })).toHaveAttribute("aria-pressed", "false");

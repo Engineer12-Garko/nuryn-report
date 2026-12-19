@@ -1,16 +1,17 @@
-import artwork from "../assets/sheet-artwork.svg?raw";
+import { useEntry } from "../entry/useAssessment";
 
 /**
- * Page artwork extracted from the CorelDRAW PDF: glyph outlines from the
- * seven embedded fonts, the crest, the inner plate, the watermark, the
- * frames, and the grid. The pink border is mounted separately.
+ * Page artwork extracted from the CorelDRAW PDF for the active template:
+ * glyph outlines from the embedded fonts, crest, inner plate, watermark,
+ * frames, and grid. The pink border is mounted separately.
  */
 export function SheetArtwork() {
+  const { template } = useEntry();
   return (
     <div
       className="sheet-layer sheet-artwork"
       aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: artwork }}
+      dangerouslySetInnerHTML={{ __html: template.artwork }}
     />
   );
 }

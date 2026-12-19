@@ -6,6 +6,7 @@ export interface SaveFilePickerOptions {
 export interface WritableStreamLike {
   write(data: Blob): Promise<void>;
   close(): Promise<void>;
+  abort?(reason?: unknown): Promise<void>;
 }
 
 export interface FileHandleLike {
@@ -29,25 +30,35 @@ export function isAbortError(error: unknown): boolean {
 
 const PDF_TYPE = [{ description: "PDF document", accept: { "application/pdf": [".pdf"] } }];
 
+function revokeLater(url: string) {
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Native save dialog when the browser offers one. Cancel returns "cancelled" and writes nothing. */
 export async function savePdfBlob(blob: Blob, filename: string): Promise<"saved" | "downloaded" | "cancelled"> {
   if (typeof window.showSaveFilePicker === "function") {
+    let handle: FileHandleLike;
     try {
-      const handle = await window.showSaveFilePicker({ suggestedName: filename, types: PDF_TYPE });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return "saved";
+      handle = await window.showSaveFilePicker({ suggestedName: filename, types: PDF_TYPE });
     } catch (error) {
       if (isAbortError(error)) return "cancelled";
+      throw error;
     }
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(blob);
+      await writable.close();
+    } catch (error) {
+      try {
+        await writable.abort?.(error);
+      } catch {
+        /* ignore secondary abort failure */
+      }
+      throw error;
+    }
+    return "saved";
   }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  triggerDownload(blob, filename);
   return "downloaded";
 }
 
@@ -66,6 +77,8 @@ export function triggerDownload(blob: Blob, filename: string) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  revokeLater(url);
 }

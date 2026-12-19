@@ -1,13 +1,60 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SchoolConfig, StudentRecord } from "../data/records";
-import { formatScore, gradeForScore, overallPercentage, overallTotal, subjectTotal } from "../domain/grades";
+import { formatScore, overallGrade, subjectTotal } from "../domain/grades";
+import { TEMPLATES, getTemplate, type TemplateId } from "../domain/templates";
 import { useEntry } from "../entry/useAssessment";
 import { IconClose, IconFolder, IconSearch } from "./icons";
 
-function Backdrop({ children, label }: { children: ReactNode; label: string }) {
+const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function useDialogAccessibility(
+  containerRef: React.RefObject<HTMLElement | null>,
+  onEscape: () => void,
+) {
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onEscape();
+        return;
+      }
+      if (event.key !== "Tab" || !root) return;
+      const focusables = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null,
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [containerRef, onEscape]);
+}
+
+function Backdrop({
+  children,
+  label,
+  onEscape,
+}: {
+  children: ReactNode;
+  label: string;
+  onEscape: () => void;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useDialogAccessibility(cardRef, onEscape);
   return (
     <div className="modal-backdrop no-print" role="presentation">
-      <div className="modal-card" role="dialog" aria-modal="true" aria-label={label}>
+      <div ref={cardRef} className="modal-card" role="dialog" aria-modal="true" aria-label={label}>
         {children}
       </div>
     </div>
@@ -28,11 +75,12 @@ export function EntryChrome() {
 }
 
 function SaveDialog() {
-  const { sheet, confirmSave, closeModal } = useEntry();
+  const { sheet, template, confirmSave, closeModal } = useEntry();
   const saveRef = useRef<HTMLButtonElement>(null);
-  const aggregate = overallTotal(sheet.subjects.map((row) => subjectTotal(row.ca, row.exam)));
-  const percentage = overallPercentage(aggregate);
-  const overall = percentage == null ? null : gradeForScore(percentage);
+  const overall = overallGrade(
+    sheet.subjects.map((row) => subjectTotal(row.ca, row.exam)),
+    template.subjectCount,
+  );
   const named = sheet.name.trim() !== "";
 
   useEffect(() => {
@@ -40,28 +88,21 @@ function SaveDialog() {
     return () => window.clearTimeout(handle);
   }, []);
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeModal();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [closeModal]);
-
   return (
-    <Backdrop label="Save student result">
+    <Backdrop label="Save student result" onEscape={closeModal}>
       <h2>Save student result</h2>
       <div className="modal-summary">
         <p>
           <strong>{sheet.name || "(no name)"}</strong>
         </p>
-        <p>Aggregate total: {aggregate == null ? "—" : `${formatScore(aggregate)} / 2300`}</p>
         <p>
-          Overall: {percentage == null ? "—" : `${formatScore(percentage)}%`}
-          {overall ? ` · ${overall.key}` : ""}
+          Aggregate total: {overall.aggregate == null ? "—" : `${formatScore(overall.aggregate)} / ${template.aggregateMax}`}
+        </p>
+        <p>
+          Overall:{" "}
+          {overall.complete && overall.percentage != null
+            ? `${formatScore(overall.percentage)}%${overall.band ? ` · ${overall.band.key}` : ""}`
+            : `Incomplete (${overall.scoredCount} of ${overall.subjectCount} subjects)`}
         </p>
       </div>
       <div className="modal-actions">
@@ -89,14 +130,26 @@ function SaveDialog() {
 
 function DuplicateDialog({ record }: { record: StudentRecord }) {
   const { confirmSave, closeModal } = useEntry();
+  const updateRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => updateRef.current?.focus(), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
+
   return (
-    <Backdrop label="Student already saved">
+    <Backdrop label="Student already saved" onEscape={closeModal}>
       <h2>This student is already saved</h2>
       <p>
         {record.name} is already stored for {record.className || "this class"} · {record.term || "this term"}.
       </p>
       <div className="modal-actions">
-        <button type="button" className="toolbar-btn toolbar-btn-primary" onClick={() => void confirmSave("update")}>
+        <button
+          ref={updateRef}
+          type="button"
+          className="toolbar-btn toolbar-btn-primary"
+          onClick={() => void confirmSave("update")}
+        >
           Update existing record
         </button>
         <button type="button" className="toolbar-btn" onClick={() => void confirmSave("another")}>
@@ -113,9 +166,32 @@ function DuplicateDialog({ record }: { record: StudentRecord }) {
 function ConfigDialog({ initial }: { initial: SchoolConfig }) {
   const { updateConfig, setModal } = useEntry();
   const [draft, setDraft] = useState(initial);
+  const firstRef = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => firstRef.current?.focus(), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
+
   return (
-    <Backdrop label="School configuration">
+    <Backdrop label="School configuration" onEscape={() => setModal(null)}>
       <h2>Configuration</h2>
+      <label className="config-field">
+        Default class template
+        <select
+          ref={firstRef}
+          id="config-template"
+          data-testid="config-template"
+          value={draft.defaultTemplateId}
+          onChange={(event) => setDraft({ ...draft, defaultTemplateId: event.target.value as TemplateId })}
+        >
+          {TEMPLATES.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="config-field">
         Configuration class
         <input
@@ -161,27 +237,37 @@ function ConfigDialog({ initial }: { initial: SchoolConfig }) {
 }
 
 function NewStudentDialog() {
-  const { confirmSave, beginNewStudent, setModal } = useEntry();
+  const { confirmSave, beginNewStudent, setModal, pendingAction } = useEntry();
   const saveRef = useRef<HTMLButtonElement>(null);
+  const nextTemplate = pendingAction?.kind === "template" ? getTemplate(pendingAction.templateId) : null;
+  const dialogLabel =
+    pendingAction?.kind === "template"
+      ? "Switch class template"
+      : pendingAction?.kind === "load-sample"
+        ? "Load sample sheet"
+        : pendingAction?.kind === "clear"
+          ? "Clear sheet"
+          : pendingAction?.kind === "open"
+            ? "Open saved student"
+            : "Start a new student";
+  const dialogHeading = nextTemplate
+    ? `Switch to ${nextTemplate.name}?`
+    : pendingAction?.kind === "load-sample"
+      ? "Load sample sheet?"
+      : pendingAction?.kind === "clear"
+        ? "Clear this sheet?"
+        : pendingAction?.kind === "open"
+          ? `Open ${pendingAction.record.name}?`
+          : "Start a new student?";
 
   useEffect(() => {
     const handle = window.setTimeout(() => saveRef.current?.focus(), 0);
     return () => window.clearTimeout(handle);
   }, []);
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setModal(null);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setModal]);
-
   return (
-    <Backdrop label="Start a new student">
-      <h2>Start a new student?</h2>
+    <Backdrop label={dialogLabel} onEscape={() => setModal(null)}>
+      <h2>{dialogHeading}</h2>
       <p>This sheet has entries that are not saved yet.</p>
       <div className="modal-actions">
         <button ref={saveRef} type="button" className="toolbar-btn toolbar-btn-primary" data-testid="save-and-new" onClick={() => void confirmSave("new")}>
@@ -215,25 +301,34 @@ function gradeLabel(record: StudentRecord): string {
 }
 
 function StudentsDrawer() {
-  const { records, openRecord, exportRecord, exportAll, exportProgress, setModal } = useEntry();
+  const { records, openRecord, exportRecord, exportAll, deleteStudent, renameStudent, exportProgress, setModal } = useEntry();
   const [query, setQuery] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const drawerRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const visible = records.filter((record) => record.name.toLowerCase().includes(query.trim().toLowerCase()));
   const meter = exportMeter(exportProgress);
 
+  useDialogAccessibility(drawerRef, () => setModal(null));
+
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setModal(null);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setModal]);
+    const handle = window.setTimeout(() => searchRef.current?.focus(), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
 
   return (
     <>
       <div className="drawer-backdrop no-print" onClick={() => setModal(null)} />
-      <aside className="students-drawer no-print" data-testid="students-drawer" aria-label="Saved students">
+      <aside
+        ref={drawerRef}
+        className="students-drawer no-print"
+        data-testid="students-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Saved students"
+      >
         <header className="drawer-head">
           <div className="drawer-title">
             <h2>Saved students</h2>
@@ -272,6 +367,7 @@ function StudentsDrawer() {
           <div className="search-field">
             <IconSearch />
             <input
+              ref={searchRef}
               data-testid="student-search"
               aria-label="Search saved students"
               value={query}
@@ -284,23 +380,111 @@ function StudentsDrawer() {
           {visible.length === 0 ? (
             <li className="drawer-empty">{records.length === 0 ? "No saved students" : "No matching students"}</li>
           ) : null}
-          {visible.map((record) => (
-            <li key={record.id} className="student-card">
-              <span className="student-name">{record.name}</span>
-              <span className="grade-pill">{gradeLabel(record)}</span>
-              <span className="student-meta">
-                {record.className} · {record.term}
-              </span>
-              <div className="student-actions">
-                <button type="button" className="toolbar-btn toolbar-btn-brand" onClick={() => openRecord(record)}>
-                  Open
-                </button>
-                <button type="button" className="toolbar-btn" onClick={() => void exportRecord(record)}>
-                  Export PDF
-                </button>
-              </div>
-            </li>
-          ))}
+          {visible.map((record) => {
+            const recordTemplate = getTemplate(record.templateId);
+            const isConfirmingDelete = confirmDeleteId === record.id;
+            const isRenaming = renamingId === record.id;
+            return (
+              <li key={record.id} className="student-card">
+                {isRenaming ? (
+                  <div className="student-rename-row">
+                    <input
+                      aria-label={`Rename ${record.name}`}
+                      data-testid="rename-student-input"
+                      value={renameDraft}
+                      onChange={(event) => setRenameDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void renameStudent(record.id, renameDraft).then(() => setRenamingId(null));
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="toolbar-btn toolbar-btn-primary"
+                      data-testid="confirm-rename-student"
+                      onClick={() => void renameStudent(record.id, renameDraft).then(() => setRenamingId(null))}
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      className="toolbar-btn toolbar-btn-ghost"
+                      onClick={() => setRenamingId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <span className="student-name">{record.name}</span>
+                )}
+                <span className="grade-pill">{gradeLabel(record)}</span>
+                <span className="student-meta">
+                  <span>
+                    {record.className} · {record.term}
+                  </span>
+                  <span className="template-badge" data-testid="template-badge">
+                    {recordTemplate.shortLabel}
+                  </span>
+                </span>
+                <div className="student-actions">
+                  <button type="button" className="toolbar-btn toolbar-btn-brand" onClick={() => openRecord(record)}>
+                    Open
+                  </button>
+                  <button type="button" className="toolbar-btn" onClick={() => void exportRecord(record)}>
+                    Export PDF
+                  </button>
+                  {!isRenaming && !isConfirmingDelete ? (
+                    <>
+                      <button
+                        type="button"
+                        className="toolbar-btn toolbar-btn-ghost"
+                        data-testid="rename-student-btn"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setRenamingId(record.id);
+                          setRenameDraft(record.name);
+                        }}
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        className="toolbar-btn toolbar-btn-quiet-danger"
+                        data-testid="delete-student-btn"
+                        onClick={() => {
+                          setRenamingId(null);
+                          setConfirmDeleteId(record.id);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : null}
+                  {isConfirmingDelete ? (
+                    <>
+                      <button
+                        type="button"
+                        className="toolbar-btn toolbar-btn-danger"
+                        data-testid="confirm-delete-student"
+                        onClick={() => void deleteStudent(record.id).then(() => setConfirmDeleteId(null))}
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        type="button"
+                        className="toolbar-btn toolbar-btn-ghost"
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </aside>
     </>

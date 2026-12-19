@@ -1,6 +1,5 @@
 import { useEntry } from "../entry/useAssessment";
 import type { BottomField } from "../domain/types";
-import { geometry } from "../layout/geometry";
 import { SheetField } from "./SheetField";
 
 const LABELS: Record<BottomField, string> = {
@@ -25,10 +24,10 @@ function remarkWritingBox(line: { x: number; y: number; w: number; h: number; fo
 }
 
 export function BottomRemarks() {
-  const { sheet, dispatch, editPersistentField } = useEntry();
+  const { sheet, template, dispatch, editPersistentField } = useEntry();
   return (
     <section className="bottom-remarks" aria-label="Remarks">
-      {geometry.remarks.map((line) => {
+      {template.geometry.remarks.map((line) => {
         const id = line.id as BottomField;
         const writing = remarkWritingBox(line);
         return (

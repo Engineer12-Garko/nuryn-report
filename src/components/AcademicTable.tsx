@@ -1,25 +1,24 @@
 import { CA_MAX, EXAM_MAX, formatScore, gradeForScore, scoreIssue, subjectTotal } from "../domain/grades";
 import { useEntry } from "../entry/useAssessment";
 import { scoreKey } from "../entry/navigation";
-import { SUBJECTS } from "../domain/subjects";
-import { cellBox, geometry, ptBox } from "../layout/geometry";
+import { cellBox, ptBox } from "../layout/geometry";
 import { SheetField } from "./SheetField";
 
 export function AcademicTable() {
-  const { sheet, dispatch, active, bind, onScoreKeyDown, onScoreFocus, changeScore } = useEntry();
-  const { columns, rows } = geometry;
+  const { sheet, template, dispatch, active, bind, onScoreKeyDown, onScoreFocus, changeScore } = useEntry();
+  const { columns, rows, cellInsetPt } = template.geometry;
   const tableWidth = columns.remark.x + columns.remark.w - columns.sn.x;
 
   return (
     <div className="academic-table" role="table" aria-label="Academic performance">
       {rows.map((row, index) => {
-        const subject = SUBJECTS[index];
-        const entry = sheet.subjects[index];
+        const subject = template.subjects[index];
+        const entry = sheet.subjects[index] ?? { ca: "", exam: "", remark: "", remarkEdited: false };
         const total = subjectTotal(entry.ca, entry.exam);
         const band = total == null ? null : gradeForScore(total);
         const rowActive = (active.kind === "ca" || active.kind === "exam") && active.index === index;
         return (
-          <div role="row" key={subject}>
+          <div role="row" key={`${template.id}-${subject}`}>
             {rowActive ? (
               <div
                 className="active-row-highlight"
@@ -27,7 +26,7 @@ export function AcademicTable() {
               />
             ) : null}
             <SheetField
-              box={cellBox(columns.ca, row)}
+              box={cellBox(columns.ca, row, cellInsetPt)}
               value={entry.ca}
               ariaLabel={`${subject} continuous assessment out of 40`}
               fontPt={10.5}
@@ -43,7 +42,7 @@ export function AcademicTable() {
               onBlur={() => dispatch({ type: "blurScore", index, part: "ca" })}
             />
             <SheetField
-              box={cellBox(columns.exams, row)}
+              box={cellBox(columns.exams, row, cellInsetPt)}
               value={entry.exam}
               ariaLabel={`${subject} exams out of 60`}
               fontPt={10.5}
@@ -59,7 +58,7 @@ export function AcademicTable() {
               onBlur={() => dispatch({ type: "blurScore", index, part: "exam" })}
             />
             <SheetField
-              box={cellBox(columns.total, row)}
+              box={cellBox(columns.total, row, cellInsetPt)}
               value={total == null ? "" : formatScore(total)}
               ariaLabel={`${subject} total`}
               fontPt={10.5}
@@ -70,7 +69,7 @@ export function AcademicTable() {
               testId={`total-${index + 1}`}
             />
             <SheetField
-              box={cellBox(columns.remark, row)}
+              box={cellBox(columns.remark, row, cellInsetPt)}
               value={entry.remark}
               ariaLabel={`${subject} remark`}
               fontPt={9}

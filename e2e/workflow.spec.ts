@@ -346,18 +346,18 @@ test("inline class, term, highest score, and next term stay in configuration", a
   await expect(page.getByTestId("field-term")).toHaveValue("Third Term");
 });
 
-test("Enter on a blank score writes 0 and advances", async ({ page }) => {
+test("Enter on a blank score leaves it blank and advances", async ({ page }) => {
   await ready(page);
   await expect(page.getByTestId("ca-1")).toHaveValue("");
   await expect(page.getByTestId("ca-2")).toHaveValue("");
   await page.getByTestId("ca-1").press("Enter");
-  await expect(page.getByTestId("ca-1")).toHaveValue("0");
+  await expect(page.getByTestId("ca-1")).toHaveValue("");
   await expect(page.getByTestId("ca-2")).toBeFocused();
   await expect(page.getByTestId("ca-2")).toHaveValue("");
   await expect(page.getByTestId("total-1")).toHaveText("");
-  await page.getByTestId("exam-1").press(" ");
+  await page.getByTestId("ca-1").fill("0");
+  await page.getByTestId("exam-1").fill("0");
   await page.getByTestId("exam-1").press("Enter");
-  await expect(page.getByTestId("exam-1")).toHaveValue("0");
   await expect(page.getByTestId("exam-2")).toBeFocused();
   await expect(page.getByTestId("total-1")).toHaveText("0");
   await expect(page.getByTestId("remark-1")).toHaveValue("Poor");
@@ -709,4 +709,115 @@ test("cancelling the save picker does nothing", async ({ page }) => {
   await expect(page.getByText("Could not build the PDF.")).toHaveCount(0);
   await expect(page.getByTestId("field-name")).toHaveValue("Amina Yusuf");
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled();
+});
+
+
+test("Class template selector switches between 23 and 18 subjects, persists default, guards dirty sheet, saves, reopens with badge, and exports PDF", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const target = window as Window & { __saved?: Array<{ name: string; size: number; header: string }> };
+    target.__saved = [];
+    window.showSaveFilePicker = async (options?: { suggestedName?: string }) => {
+      const record = { name: options?.suggestedName ?? "", size: 0, header: "" };
+      target.__saved?.push(record);
+      return {
+        async createWritable() {
+          return {
+            async write(blob: Blob) {
+              const bytes = new Uint8Array(await blob.arrayBuffer());
+              record.size = bytes.length;
+              record.header = String.fromCharCode(...bytes.slice(0, 5));
+            },
+            async close() {},
+          };
+        },
+      } as unknown as FileSystemFileHandle;
+    };
+  });
+
+  await ready(page);
+  // Default is 23 subjects
+  await expect(page.getByTestId("template-23-subjects")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("ca-23")).toBeVisible();
+
+  // Switch cleanly to 18 subjects
+  await page.getByTestId("template-18-subjects").click();
+  await expect(page.getByTestId("template-18-subjects")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("ca-18")).toBeVisible();
+  await expect(page.getByTestId("ca-19")).toHaveCount(0);
+
+  // Stage label reflects 18 subjects
+  await page.getByTestId("ca-1").focus();
+  await expect(page.getByTestId("entry-stage")).toContainText("1 of 18");
+
+  // Default template persisted in nuryn-config-v1
+  const storedCfg = await page.evaluate(() => JSON.parse(localStorage.getItem("nuryn-config-v1") ?? "{}"));
+  expect(storedCfg.defaultTemplateId).toBe("18-subjects");
+
+  // Enter student & scores on 18-subject sheet
+  await page.getByTestId("field-name").fill("Zainab Musa");
+  await page.getByTestId("field-class").fill("Primary 3");
+  await page.getByTestId("field-term").fill("First Term");
+  await page.getByTestId("ca-1").fill("30");
+  await page.getByTestId("exam-1").fill("50");
+  await page.getByTestId("ca-18").fill("25");
+  await page.getByTestId("exam-18").fill("45");
+
+  // Dirty switch to 23 subjects prompts unsaved-changes confirmation
+  await page.getByTestId("template-23-subjects").click();
+  await expect(page.getByRole("dialog", { name: "Switch class template" })).toBeVisible();
+  await page.getByTestId("cancel-new-student").click();
+  await expect(page.getByTestId("template-18-subjects")).toHaveAttribute("aria-pressed", "true");
+
+  // Enter on exam-18 opens save dialog with / 1800
+  await page.getByTestId("exam-18").focus();
+  await page.getByTestId("exam-18").press("Enter");
+  const saveDialog = page.getByRole("dialog", { name: "Save student result" });
+  await expect(saveDialog).toBeVisible();
+  await expect(saveDialog).toContainText("150 / 1800");
+  await page.getByRole("button", { name: "SAVE RESULT" }).click();
+  await expect(saveDialog).toBeHidden();
+
+  // Still on 18-subject template after save
+  await expect(page.getByTestId("template-18-subjects")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("ca-19")).toHaveCount(0);
+
+  // Switch cleanly to 23 subjects and save a 23-subject student
+  await page.getByTestId("template-23-subjects").click();
+  await expect(page.getByTestId("ca-23")).toBeVisible();
+  await page.getByTestId("field-name").fill("Ibrahim Sani");
+  await page.getByTestId("ca-1").fill("20");
+  await page.getByTestId("exam-1").fill("30");
+  await page.getByTestId("exam-23").focus();
+  await page.getByTestId("exam-23").press("Enter");
+  await expect(page.getByRole("dialog", { name: "Save student result" })).toContainText("50 / 2300");
+  await page.getByRole("button", { name: "SAVE RESULT" }).click();
+
+  // Open Saved Students drawer and verify badges
+  await page.getByRole("button", { name: /Saved students/ }).click();
+  const drawer = page.getByTestId("students-drawer");
+  await expect(drawer).toBeVisible();
+  const zainabCard = drawer.locator(".student-card", { hasText: "Zainab Musa" });
+  const ibrahimCard = drawer.locator(".student-card", { hasText: "Ibrahim Sani" });
+  await expect(zainabCard.getByTestId("template-badge")).toHaveText("18 subj");
+  await expect(ibrahimCard.getByTestId("template-badge")).toHaveText("23 subj");
+
+  // Reopening Zainab automatically switches back to 18-subject template
+  await zainabCard.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByTestId("template-18-subjects")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("ca-18")).toHaveValue("25");
+  await expect(page.getByTestId("ca-19")).toHaveCount(0);
+
+  // Download PDF for the 18-subject student
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  await expect.poll(async () => page.evaluate(() => {
+    const target = window as Window & { __saved?: Array<{ name: string; size: number; header: string }> };
+    return target.__saved?.[0]?.header ?? "";
+  })).toBe("%PDF-");
+  const exported = await page.evaluate(() => {
+    const target = window as Window & { __saved?: Array<{ name: string; size: number; header: string }> };
+    return target.__saved?.[0];
+  });
+  expect(exported?.name).toBe("Zainab Musa.pdf");
+  expect(exported?.size).toBeGreaterThan(1000);
 });

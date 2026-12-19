@@ -1,3 +1,5 @@
+import type { TemplateId } from "./templates";
+
 export type GradeLetter = "A" | "B" | "C" | "D";
 
 export type PenName = "Red" | "Blue" | "Green" | "Black";
@@ -21,10 +23,10 @@ export type SubjectEntry = {
 };
 
 export type SheetState = {
+  templateId: TemplateId;
   name: string;
   className: string;
   term: string;
-  remark: string;
   classHighest: string;
   subjects: SubjectEntry[];
   skills: Record<string, GradeLetter | null>;
@@ -34,6 +36,6 @@ export type SheetState = {
   nextTermBegins: string;
 };
 
-export type StudentField = "name" | "className" | "term" | "remark" | "classHighest";
+export type StudentField = "name" | "className" | "term" | "classHighest";
 
 export type BottomField = "teacherRemark" | "attendance" | "headTeacherRemark" | "nextTermBegins";

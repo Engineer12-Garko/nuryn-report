@@ -31,6 +31,7 @@ export async function buildZip(files: Array<{ name: string; blob: Blob }>): Prom
     const local = new DataView(new ArrayBuffer(30 + name.length));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
     local.setUint16(8, 0, true);
     local.setUint16(10, now.time, true);
     local.setUint16(12, now.day, true);
@@ -45,6 +46,7 @@ export async function buildZip(files: Array<{ name: string; blob: Blob }>): Prom
     central.setUint32(0, 0x02014b50, true);
     central.setUint16(4, 20, true);
     central.setUint16(6, 20, true);
+    central.setUint16(8, 0x0800, true);
     central.setUint16(12, now.time, true);
     central.setUint16(14, now.day, true);
     central.setUint32(16, crc, true);

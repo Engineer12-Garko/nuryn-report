@@ -11,7 +11,12 @@ export async function renderSheetPdf(sheet: HTMLElement): Promise<Blob> {
     backgroundColor: "#ffffff",
     cacheBust: true,
   });
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-  pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, 210, 297, undefined, "FAST");
-  return pdf.output("blob");
+  try {
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, 210, 297, undefined, "FAST");
+    return pdf.output("blob");
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
