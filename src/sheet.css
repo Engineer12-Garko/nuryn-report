@@ -48,6 +48,7 @@
   margin: -1px;
   padding: 0;
   overflow: hidden;
+  clip: rect(0, 0, 0, 0);
   clip-path: inset(50%);
   border: 0;
   white-space: nowrap;
@@ -150,6 +151,11 @@
   display: none !important;
 }
 
+.result-sheet.is-exporting .sr-only,
+.result-sheet.is-exporting .school-header {
+  display: none !important;
+}
+
 @media print {
   .result-sheet input,
   .result-sheet button,
@@ -173,6 +179,11 @@
   }
 
   .active-row-highlight {
+    display: none !important;
+  }
+
+  .result-sheet .sr-only,
+  .result-sheet .school-header {
     display: none !important;
   }
 }
