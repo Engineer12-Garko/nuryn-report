@@ -1,13 +1,14 @@
 import type { CSSProperties } from "react";
-import raw from "./pdf-geometry.json";
+import raw23 from "./pdf-geometry.json";
+import raw18 from "./pdf-geometry-18.json";
 
 export type Box = { x: number; y: number; w: number; h: number };
 
 export type FieldBox = Box & { fontPt: number; hScale: number };
 
-type Column = { x: number; w: number };
+export type Column = { x: number; w: number };
 
-type Geometry = {
+export type Geometry = {
   page: { widthPt: number; heightPt: number };
   columns: Record<"sn" | "subject" | "ca" | "exams" | "total" | "remark", Column>;
   headerRow: { y: number; h: number };
@@ -24,7 +25,11 @@ type Geometry = {
   cellInsetPt: number;
 };
 
-export const geometry = raw as Geometry;
+export const geometry23 = raw23 as Geometry;
+export const geometry18 = raw18 as Geometry;
+
+/** Default 23-subject geometry kept for backwards compatibility. */
+export const geometry = geometry23;
 
 /** PDF point → CSS length. Capture mode overrides the variables. */
 export function ptBox(box: Box, hScale = 1): CSSProperties {
@@ -39,8 +44,7 @@ export function ptBox(box: Box, hScale = 1): CSSProperties {
   };
 }
 
-export function cellBox(column: Column, row: { y: number; h: number }): Box {
-  const inset = geometry.cellInsetPt;
+export function cellBox(column: Column, row: { y: number; h: number }, inset = geometry.cellInsetPt): Box {
   return {
     x: column.x + inset,
     y: row.y + inset,

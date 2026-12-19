@@ -1,28 +1,23 @@
-import { formatScore, gradeForScore, overallPercentage, overallTotal, subjectTotal } from "../domain/grades";
+import { formatScore, overallGrade, subjectTotal } from "../domain/grades";
 import { useEntry } from "../entry/useAssessment";
-import { geometry } from "../layout/geometry";
 import { SheetField } from "./SheetField";
 
 export function StudentInfo() {
-  const { sheet, dispatch, bind, onNameKeyDown, editPersistentField } = useEntry();
-  const total = overallTotal(sheet.subjects.map((row) => subjectTotal(row.ca, row.exam)));
-  const percentage = overallPercentage(total);
-  const overall = percentage == null ? null : gradeForScore(percentage);
-  const box = geometry.student.totalScore;
-  const name = geometry.student.name;
-  const term = geometry.student.term;
-  const className = geometry.student.className;
-  const remark = geometry.student.remark;
-  const highest = geometry.student.classHighest;
+  const { sheet, template, dispatch, bind, onNameKeyDown, editPersistentField } = useEntry();
+  const overall = overallGrade(
+    sheet.subjects.map((row) => subjectTotal(row.ca, row.exam)),
+    template.subjectCount,
+  );
+  const { student } = template.geometry;
 
   return (
     <section className="student-info" aria-label="Student information">
       <SheetField
-        box={name}
+        box={student.name}
         value={sheet.name}
         ariaLabel="Student name"
-        fontPt={name.fontPt}
-        hScale={name.hScale}
+        fontPt={student.name.fontPt}
+        hScale={student.name.hScale}
         weight={700}
         testId="field-name"
         inputRef={bind("name")}
@@ -31,52 +26,52 @@ export function StudentInfo() {
         onChange={(value) => dispatch({ type: "student", field: "name", value })}
       />
       <SheetField
-        box={className}
+        box={student.className}
         value={sheet.className}
         ariaLabel="Class"
-        fontPt={className.fontPt}
-        hScale={className.hScale}
+        fontPt={student.className.fontPt}
+        hScale={student.className.hScale}
         weight={700}
         testId="field-class"
         onChange={(value) => void editPersistentField("className", value)}
       />
       <SheetField
-        box={term}
+        box={student.term}
         value={sheet.term}
         ariaLabel="Term"
-        fontPt={term.fontPt}
-        hScale={term.hScale}
+        fontPt={student.term.fontPt}
+        hScale={student.term.hScale}
         weight={700}
         testId="field-term"
         onChange={(value) => void editPersistentField("term", value)}
       />
       <SheetField
-        box={remark}
-        value={overall?.key ?? ""}
+        box={student.remark}
+        value={overall.band?.key ?? ""}
         ariaLabel="Overall remark"
-        fontPt={remark.fontPt}
-        hScale={remark.hScale}
+        fontPt={student.remark.fontPt}
+        hScale={student.remark.hScale}
         weight={700}
-        color={overall?.color ?? "#000000"}
+        color={overall.band?.color ?? "#000000"}
         readOnly
         testId="field-remark"
       />
       <SheetField
-        box={highest}
+        box={student.classHighest}
         value={sheet.classHighest}
         ariaLabel="Class highest score"
-        fontPt={highest.fontPt}
-        hScale={highest.hScale}
+        fontPt={student.classHighest.fontPt}
+        hScale={student.classHighest.hScale}
         weight={700}
         testId="field-highest"
         onChange={(value) => void editPersistentField("classHighest", value)}
       />
       <SheetField
-        box={box}
-        value={total == null ? "" : formatScore(total)}
+        box={student.totalScore}
+        value={overall.aggregate == null ? "" : formatScore(overall.aggregate)}
         ariaLabel="Total score"
-        fontPt={box.fontPt}
-        hScale={box.hScale}
+        fontPt={student.totalScore.fontPt}
+        hScale={student.totalScore.hScale}
         weight={700}
         readOnly
         testId="field-total-score"

@@ -84,8 +84,11 @@ export function subjectTotal(ca: string, exam: string): number | null {
 }
 
 export const SUBJECT_COUNT = 23;
-/** 23 subjects × 100. Percentages use this, never the raw aggregate, for the 0–100 scale. */
 export const AGGREGATE_MAX = SUBJECT_COUNT * 100;
+
+export function aggregateMaxFor(subjectCount: number): number {
+  return subjectCount * 100;
+}
 
 export function overallTotal(totals: Array<number | null>): number | null {
   const entered = totals.filter((value): value is number => value != null);
@@ -93,9 +96,36 @@ export function overallTotal(totals: Array<number | null>): number | null {
   return Math.round(entered.reduce((sum, value) => sum + value, 0) * 10) / 10;
 }
 
-export function overallPercentage(aggregate: number | null): number | null {
-  if (aggregate == null) return null;
-  return (aggregate / AGGREGATE_MAX) * 100;
+/**
+ * Percentages divide by subjectCount × 100 and are rounded once to one decimal
+ * place so the displayed percentage and grade band can never disagree (e.g. 40% · Poor).
+ */
+export function overallPercentage(aggregate: number | null, subjectCount = SUBJECT_COUNT): number | null {
+  if (aggregate == null || subjectCount <= 0) return null;
+  return Math.round(((aggregate / aggregateMaxFor(subjectCount)) * 100) * 10) / 10;
+}
+
+export type OverallGradeResult = {
+  aggregate: number | null;
+  scoredCount: number;
+  subjectCount: number;
+  complete: boolean;
+  percentage: number | null;
+  band: GradeBand | null;
+};
+
+/**
+ * Overall grade and percentage are only assigned when every subject in the
+ * active template has a valid total; partial sheets stay ungraded instead of
+ * treating blank rows as zero.
+ */
+export function overallGrade(totals: Array<number | null>, subjectCount = SUBJECT_COUNT): OverallGradeResult {
+  const scoredCount = totals.filter((value): value is number => value != null).length;
+  const aggregate = overallTotal(totals);
+  const complete = subjectCount > 0 && totals.length === subjectCount && scoredCount === subjectCount;
+  const percentage = complete ? overallPercentage(aggregate, subjectCount) : null;
+  const band = percentage == null ? null : gradeForScore(percentage);
+  return { aggregate, scoredCount, subjectCount, complete, percentage, band };
 }
 
 export function suggestedRemark(ca: string, exam: string): string {

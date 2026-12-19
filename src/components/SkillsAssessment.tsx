@@ -2,22 +2,23 @@ import type { CSSProperties } from "react";
 import { useEntry } from "../entry/useAssessment";
 import { GRADE_LETTERS, SKILLS } from "../domain/subjects";
 import type { GradeLetter } from "../domain/types";
-import { geometry, ptBox } from "../layout/geometry";
+import { ptBox } from "../layout/geometry";
 
-function moveFocus(skillId: string, letter: GradeLetter, direction: 1 | -1) {
+function moveFocus(skillId: string, letter: GradeLetter, delta: number) {
   const index = GRADE_LETTERS.indexOf(letter);
-  const next = GRADE_LETTERS[(index + direction + GRADE_LETTERS.length) % GRADE_LETTERS.length];
+  const next = GRADE_LETTERS[index + delta];
+  if (!next) return;
   const target = document.querySelector<HTMLButtonElement>(
-    `[data-skill="${skillId}"][data-grade="${next}"]`,
+    `button[data-skill="${skillId}"][data-grade="${next}"]`,
   );
   target?.focus();
 }
 
 export function SkillsAssessment() {
-  const { sheet, dispatch } = useEntry();
+  const { sheet, template, dispatch } = useEntry();
   return (
     <div className="skills-assessment" aria-label="Skills assessment">
-      {geometry.skills.map((row, index) => {
+      {template.geometry.skills.map((row, index) => {
         const skill = SKILLS[index];
         return (
           <div key={skill.id} role="group" aria-label={skill.label}>

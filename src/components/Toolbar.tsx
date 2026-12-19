@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CA_MAX, EXAM_MAX, SUBJECT_COUNT, componentScore } from "../domain/grades";
+import { CA_MAX, EXAM_MAX, componentScore } from "../domain/grades";
+import { TEMPLATES } from "../domain/templates";
 import { useEntry } from "../entry/useAssessment";
 import {
   IconDownload,
@@ -26,8 +27,8 @@ function storedTheme(): "light" | "dark" {
 export function Toolbar() {
   const {
     sheet,
+    template,
     editingId,
-    dispatch,
     undo,
     canUndo,
     stageLabel,
@@ -43,6 +44,8 @@ export function Toolbar() {
     downloadCurrent,
     printSheet,
     requestNewStudent,
+    requestTemplateChange,
+    requestLoadSample,
     saveStatus,
     persist,
   } = useEntry();
@@ -57,7 +60,7 @@ export function Toolbar() {
       (componentScore(row.exam, EXAM_MAX) == null ? 0 : 1)
     );
   }, 0);
-  const scoreMax = SUBJECT_COUNT * 2;
+  const scoreMax = template.subjectCount * 2;
   const progress = scoreMax === 0 ? 0 : (scored / scoreMax) * 100;
 
   useEffect(() => {
@@ -88,6 +91,7 @@ export function Toolbar() {
         data-testid="app-ready"
         data-ready={ready ? "true" : "false"}
         data-draft={draftStamp}
+        data-template={template.id}
       >
         <div className="header-primary">
           <div className="header-brand">
@@ -115,7 +119,7 @@ export function Toolbar() {
             {persist ? (
               <p className="save-status" data-testid="save-status" data-state={saveStatus}>
                 <span className="save-dot" aria-hidden="true" />
-                {saveStatus === "saving" ? "Saving…" : "Auto-saved"}
+                {saveStatus === "saving" ? "Saving…" : saveStatus === "error" ? "Save error" : "Auto-saved"}
               </p>
             ) : null}
           </div>
@@ -166,7 +170,7 @@ export function Toolbar() {
               </button>
             </div>
             <div className="action-group action-group-quiet">
-              <button type="button" className="toolbar-btn toolbar-btn-ghost" onClick={() => dispatch({ type: "loadSample" })}>
+              <button type="button" className="toolbar-btn toolbar-btn-ghost" onClick={requestLoadSample}>
                 <IconFile />
                 Load sample
               </button>
@@ -205,6 +209,31 @@ export function Toolbar() {
             ))}
           </div>
           <div className="context-tools">
+            <div
+              className="template-selector"
+              role="group"
+              aria-label="Class template"
+              data-testid="template-selector"
+            >
+              <span className="template-selector-label">Template</span>
+              <div className="template-segment">
+                {TEMPLATES.map((item) => {
+                  const active = item.id === template.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`template-option${active ? " is-active" : ""}`}
+                      data-testid={`template-${item.id}`}
+                      aria-pressed={active}
+                      onClick={() => requestTemplateChange(item.id)}
+                    >
+                      {item.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <button
               type="button"
               className="toolbar-btn toggle-pill"

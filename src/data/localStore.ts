@@ -1,5 +1,6 @@
-import type { Draft, SchoolConfig, StudentRecord } from "./records";
+import { normalizeSheet } from "../domain/sheet";
 import type { SheetState } from "../domain/types";
+import { normalizeConfig, normalizeRecord, type Draft, type SchoolConfig, type StudentRecord } from "./records";
 
 const DRAFT_KEY = "nuryn-draft-v1";
 const CONFIG_KEY = "nuryn-config-v1";
@@ -27,7 +28,10 @@ function writeJson(key: string, value: unknown) {
 export function readLocalDraft(): StoredDraft | null {
   const value = readJson<StoredDraft>(DRAFT_KEY);
   if (!value?.sheet) return null;
-  return value;
+  return {
+    ...value,
+    sheet: normalizeSheet(value.sheet),
+  };
 }
 
 export function writeLocalDraft(sheet: SheetState, editingId: string | null): StoredDraft {
@@ -45,15 +49,18 @@ export function clearLocalDraft() {
 }
 
 export function readLocalConfig(): SchoolConfig | null {
-  return readJson<SchoolConfig>(CONFIG_KEY);
+  const value = readJson<Partial<SchoolConfig>>(CONFIG_KEY);
+  return value ? normalizeConfig(value) : null;
 }
 
 export function writeLocalConfig(config: SchoolConfig) {
-  writeJson(CONFIG_KEY, config);
+  writeJson(CONFIG_KEY, normalizeConfig(config));
 }
 
 export function readLocalRecords(): StudentRecord[] {
-  return readJson<StudentRecord[]>(RECORDS_KEY) ?? [];
+  const raw = readJson<Array<Partial<StudentRecord> & { id: string }>>(RECORDS_KEY);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((row) => row && typeof row.id === "string").map((row) => normalizeRecord(row));
 }
 
 export function writeLocalRecords(records: StudentRecord[]) {
